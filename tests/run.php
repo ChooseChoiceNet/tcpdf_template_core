@@ -71,6 +71,23 @@ eq([$l['graphic'], $l['text']], [['x' => 32.0, 'y' => 0.0, 'w' => 6.0, 'h' => 10
 $l = Design::cellGraphicLayout(['kind' => 'shape', 'place' => 'box', 'w' => 4, 'h' => 4, 'vAlign' => 'bottom', 'inset' => 0, 'textPos' => 'top', 'gap' => 1], $cell, 1);
 eq($l['text'], ['x' => 0.0, 'y' => 0.0, 'w' => 40.0, 'h' => 5.0], 'cell graphic bottom, text top');
 
+// Table borders: sides win over the table borders; on a shared edge the heavier line wins
+use TcpdfTemplate\TableBorders;
+
+$thin = ['width' => 0.5, 'style' => 'solid', 'color' => '#000000'];
+$thick = ['width' => 1.5, 'style' => 'solid', 'color' => '#000000'];
+$none = ['width' => 0.5, 'style' => 'none', 'color' => '#000000'];
+eq(TableBorders::resolveEdge(null, null, 2, $thin), $thin, 'edge: default');
+eq(TableBorders::resolveEdge(['side' => $none], null, 2, $thin), $none, 'edge: none on one side removes the default');
+eq(TableBorders::resolveEdge(['side' => $none], ['side' => $thick], 2, $thin), $thick, 'edge: the heavier side wins');
+eq(TableBorders::resolveEdge(['all' => $thick], null, 1, $thin), $thick, 'edge: older all-sides border vs the outer border');
+$lines = [['size' => 7, 'cells' => [['text' => 'A', 'style' => ['borderBottom' => $thick]], ['text' => 'B', 'colSpan' => 2], ['text' => '']]]];
+$e = TableBorders::bandEdges($lines, [10, 20, 30], [7], static fn (array $g): array => $g['cell']['style'] ?? [], false, null, true, $thin, $thin);
+$bottoms = array_values(array_filter($e['segments'], static fn (array $g): bool => $g['y1'] === 7.0 && $g['y2'] === 7.0));
+eq(array_map(static fn (array $g): array => [$g['x1'], $g['x2'], $g['line']['width']], $bottoms), [[0.0, 10.0, 1.5], [10.0, 60.0, 0.5]], 'band edges: bottom side + merged default');
+eq(count(array_filter($e['segments'], static fn (array $g): bool => $g['x1'] === 30.0 && $g['x2'] === 30.0)), 0, 'band edges: no line inside a merged cell');
+eq($e['after'][0]['side'], $thick, 'band edges: sides passed to the next unit');
+
 /* ---------- Template ---------- */
 $t = Template::load(__DIR__ . '/fixtures/invoice.tcpdf');
 $t->setValue('company', '株式会社テスト')->setValues(['items' => [['name' => 'A', 'qty' => 1, 'price' => 2, 'amount' => 2]], 'issueDate' => new DateTimeImmutable('2026-12-02 09:00')]);

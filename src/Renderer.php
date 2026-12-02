@@ -488,10 +488,30 @@ final class Renderer
         return self::mm(array_sum(array_map(static fn (array $l): float => (float) $l['size'], $u['lines'])));
     }
 
-    /** Queue one unit (header / one data row / footer). Vertical tables are transposed */
-    private function placeUnit(float $z, int $pageIndex, array $t, array $u, float $X, float $Y, array $rows): void
+    /** Borders of a unit (see bandEdges). `$edge` = {before, last} */
+    private function unitEdges(array $t, array $u, \stdClass $edge): array
     {
-        $this->queue($z, $pageIndex, function (Pdf $pdf) use ($pageIndex, $t, $u, $X, $Y, $rows): void {
+        return TableBorders::bandEdges(
+            $u['lines'],
+            array_map(static fn (array $c): float => self::mm((float) $c['size']), $t['columns']),
+            array_map(static fn (array $l): float => self::mm((float) $l['size']), $u['lines']),
+            fn (array $g): array => $this->styleFor($t, $u, $g['cell'], $g['field']),
+            ($t['direction'] ?? 'horizontal') === 'vertical',
+            $edge->before,
+            $edge->last,
+            $t['innerBorder'] ?? null,
+            $t['outerBorder'] ?? null,
+        );
+    }
+
+    /**
+     * Queue one unit (header / one data row / footer). Vertical tables are transposed.
+     * Returns ['edge' => {before, last} (set last when it ends the page), 'after' => sides for the next unit].
+     */
+    private function placeUnit(float $z, int $pageIndex, array $t, array $u, float $X, float $Y, array $rows, ?array $before): array
+    {
+        $edge = (object) ['before' => $before, 'last' => false];
+        $this->queue($z, $pageIndex, function (Pdf $pdf) use ($pageIndex, $t, $u, $X, $Y, $rows, $edge): void {
             $transpose = ($t['direction'] ?? 'horizontal') === 'vertical';
             $fieldSizes = array_map(static fn (array $c): float => self::mm((float) $c['size']), $t['columns']);
             $lineSizes = array_map(static fn (array $l): float => self::mm((float) $l['size']), $u['lines']);
@@ -537,9 +557,12 @@ final class Renderer
                 if ($tr['w'] > 0 && $tr['h'] > 0) {
                     $this->drawTextBox($pdf, $text, $tr, array_merge(['vAlign' => 'middle'], $s), [1, 0.4]);
                 }
-                $pdf->rectBorder($r['x'], $r['y'], $r['w'], $r['h'], $s['border'] ?? ($t['innerBorder'] ?? null));
+            }
+            foreach ($this->unitEdges($t, $u, $edge)['segments'] as $e) {
+                $pdf->segment($X + $e['x1'], $Y + $e['y1'], $X + $e['x2'], $Y + $e['y2'], $e['line']);
             }
         });
+        return ['edge' => $edge, 'after' => $this->unitEdges($t, $u, $edge)['after']];
     }
 
     /** Lay out a table; returns the page it ends on and its bottom (pt). paginate = break pages inside content */
@@ -555,8 +578,16 @@ final class Renderer
         $header = !empty($t['header']) ? ['kind' => 'header', 'lines' => $t['header']] : null;
         $footer = !empty($t['footer']) ? ['kind' => 'footer', 'lines' => $t['footer']] : null;
         $fieldTotal = self::mm(array_sum(array_map(static fn (array $c): float => (float) $c['size'], $t['columns'])));
-        $outer = function (int $pi, float $x, float $y, float $w, float $h) use ($z, $t): void {
-            $this->queue($z, $pi, static fn (Pdf $pdf) => $pdf->rectBorder($x, $y, $w, $h, $t['outerBorder'] ?? null));
+        // Borders: each unit draws the edges up to the next one; the last unit on a page also draws its closing edge
+        $prev = null;
+        $place = function (int $pi, array $u, float $x, float $y) use (&$prev, $z, $t, $rows): void {
+            $prev = $this->placeUnit($z, $pi, $t, $u, $x, $y, $rows, $prev ? $prev['after'] : null);
+        };
+        $finish = function () use (&$prev): void {
+            if ($prev) {
+                $prev['edge']->last = true;
+            }
+            $prev = null;
         };
 
         if (($t['direction'] ?? 'horizontal') === 'vertical') {
@@ -571,40 +602,35 @@ final class Renderer
                 if ($u['kind'] === 'body' && $x + self::unitSize($u) + $footW > $right) {
                     continue;
                 }
-                $this->placeUnit($z, $pageIndex, $t, $u, $x, $Y, $rows);
+                $place($pageIndex, $u, $x, $Y);
                 $x += self::unitSize($u);
             }
-            $outer($pageIndex, $X, $Y, $x - $X, $fieldTotal);
+            $finish();
             return ['pageIndex' => $pageIndex, 'bottom' => $Y + $fieldTotal];
         }
 
         $y = $Y;
-        $segTop = $Y;
         $units = array_values(array_filter(array_merge([$header], $body, [$footer])));
         foreach ($units as $i => $u) {
             $h = self::unitSize($u);
             // Avoid a page break right after the header: check it together with the first data row
             $need = $u['kind'] === 'header' && isset($units[$i + 1]) ? $h + self::unitSize($units[$i + 1]) : $h;
             if ($paginate && $y + $need > $this->bodyBottom + 0.01 && $y > ($this->bodyTop)($pageIndex) + 0.01) {
-                if ($y > $segTop) {
-                    $outer($pageIndex, $X, $segTop, $fieldTotal, $y - $segTop);
-                }
+                $finish();
                 if ($pageIndex === $this->pageCount - 1) {
                     $this->newPage();
                 }
                 $pageIndex++;
-                $y = $segTop = ($this->bodyTop)($pageIndex);
+                $y = ($this->bodyTop)($pageIndex);
                 if (!empty($t['repeatHeader']) && $header && $u['kind'] !== 'header') {
-                    $this->placeUnit($z, $pageIndex, $t, $header, $X, $y, $rows);
+                    $place($pageIndex, $header, $X, $y);
                     $y += self::unitSize($header);
                 }
             }
-            $this->placeUnit($z, $pageIndex, $t, $u, $X, $y, $rows);
+            $place($pageIndex, $u, $X, $y);
             $y += $h;
         }
-        if ($y > $segTop) {
-            $outer($pageIndex, $X, $segTop, $fieldTotal, $y - $segTop);
-        }
+        $finish();
         return ['pageIndex' => $pageIndex, 'bottom' => $y];
     }
 
