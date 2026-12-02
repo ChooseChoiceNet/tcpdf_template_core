@@ -1,0 +1,154 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * tcpdf-template command line
+ *
+ *   tcpdf-template render <template> [-o out.pdf] [--data data.json] [--source value|dummy|both] [--fonts fonts.json]
+ *                         [--font-cache dir] [--background file.pdf] [--pdf-version 1.7]
+ *   tcpdf-template variables <template>          variable definitions as JSON
+ *   tcpdf-template serve                         JSON request on stdin → PDF on stdout (used by the VS Code extension)
+ *       stdin: {"design": {...}, "data": {...}, "options": {"fonts": {...}, "fontCacheDir": "...", ...}}
+ *   tcpdf-template info                          versions as JSON
+ */
+
+foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+        break;
+    }
+}
+
+use TcpdfTemplate\Design;
+use TcpdfTemplate\Renderer;
+use TcpdfTemplate\Template;
+
+function fail(string $msg, int $code = 1): never
+{
+    fwrite(STDERR, $msg . PHP_EOL);
+    exit($code);
+}
+
+function readJson(string $path): array
+{
+    $text = $path === '-' ? stream_get_contents(STDIN) : @file_get_contents($path);
+    if ($text === false) {
+        fail("読めません: $path");
+    }
+    try {
+        $v = json_decode((string) $text, true, 512, JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        fail("JSON を読み取れません: $path: " . $e->getMessage());
+    }
+    return is_array($v) ? $v : [];
+}
+
+/** Font paths in fonts.json are relative to that file */
+function resolveFonts(array $fonts, string $base): array
+{
+    $abs = static fn (string $p): string => preg_match('#^([a-zA-Z]:)?[/\\\\]#', $p) ? $p : $base . DIRECTORY_SEPARATOR . $p;
+    foreach (['gothic', 'gothicBold', 'mincho', 'minchoBold'] as $k) {
+        if (isset($fonts[$k]) && is_string($fonts[$k])) {
+            $fonts[$k] = $abs($fonts[$k]);
+        }
+    }
+    foreach ($fonts['custom'] ?? [] as $family => $faces) {
+        foreach ((array) $faces as $w => $p) {
+            $fonts['custom'][$family][$w] = $abs((string) $p);
+        }
+    }
+    return $fonts;
+}
+
+$args = array_slice($argv, 1);
+$cmd = array_shift($args) ?? 'help';
+$opts = [];
+$pos = [];
+for ($i = 0; $i < count($args); $i++) {
+    $a = $args[$i];
+    if (str_starts_with($a, '--')) {
+        [$k, $v] = array_pad(explode('=', substr($a, 2), 2), 2, null);
+        $opts[$k] = $v ?? ($args[++$i] ?? '');
+    } elseif ($a === '-o') {
+        $opts['out'] = $args[++$i] ?? '';
+    } else {
+        $pos[] = $a;
+    }
+}
+
+try {
+    switch ($cmd) {
+        case 'render':
+            $path = $pos[0] ?? fail('テンプレートを指定してください');
+            $t = Template::load($path);
+            $source = $opts['source'] ?? 'value';
+            $o = ['useDummy' => $source !== 'value'];
+            if ($source === 'dummy') {
+                $t->clearValues();
+            }
+            if (isset($opts['data'])) {
+                $o['data'] = readJson($opts['data']);
+            }
+            if (isset($opts['fonts'])) {
+                $o['fonts'] = resolveFonts(readJson($opts['fonts']), dirname(realpath($opts['fonts']) ?: $opts['fonts']));
+            }
+            if (isset($opts['font-cache'])) {
+                $o['fontCacheDir'] = $opts['font-cache'];
+            }
+            if (isset($opts['background'])) {
+                $o['background'] = ['file' => $opts['background']];
+            }
+            if (isset($opts['pdf-version'])) {
+                $o['pdfVersion'] = $opts['pdf-version'];
+            }
+            $pdf = $t->toPdf($o);
+            $out = $opts['out'] ?? preg_replace('/\.(tcpdf|pdfjs|json)$/i', '', $path) . '.pdf';
+            if ($out === '-') {
+                fwrite(STDOUT, $pdf);
+            } else {
+                file_put_contents($out, $pdf) !== false || fail("書き込めません: $out");
+                fwrite(STDERR, "$out (" . strlen($pdf) . " bytes)" . PHP_EOL);
+            }
+            break;
+
+        case 'variables':
+            $t = Template::load($pos[0] ?? fail('テンプレートを指定してください'));
+            echo json_encode($t->variables(), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL;
+            break;
+
+        case 'serve':
+            $req = readJson('-');
+            $design = Design::parse($req['design'] ?? []);
+            $o = is_array($req['options'] ?? null) ? $req['options'] : [];
+            // Only paths given by the caller are read; templates cannot point to files
+            unset($o['basePath']);
+            if (isset($req['basePath']) && is_string($req['basePath'])) {
+                $o['basePath'] = $req['basePath'];
+            }
+            fwrite(STDOUT, Renderer::render($design, is_array($req['data'] ?? null) ? $req['data'] : [], $o));
+            break;
+
+        case 'info':
+            echo json_encode([
+                'php' => PHP_VERSION,
+                'tcpdf' => class_exists(TCPDF_STATIC::class) ? TCPDF_STATIC::getTCPDFVersion() : null,
+                'fpdi' => \setasign\Fpdi\Tcpdf\Fpdi::VERSION,
+                'format' => Design::FORMAT,
+            ]) . PHP_EOL;
+            break;
+
+        default:
+            echo <<<TXT
+            tcpdf-template render <template> [-o out.pdf] [--data data.json] [--source value|dummy|both]
+                                  [--fonts fonts.json] [--font-cache dir] [--background file.pdf] [--pdf-version 1.7]
+            tcpdf-template variables <template>
+            tcpdf-template serve        (JSON on stdin → PDF on stdout)
+            tcpdf-template info
+
+            TXT;
+    }
+} catch (Throwable $e) {
+    fail($e->getMessage());
+}

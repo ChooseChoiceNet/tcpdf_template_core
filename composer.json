@@ -1,0 +1,29 @@
+{
+    "name": "choosechoicenet/tcpdf-template",
+    "description": "Generate PDFs from JSON templates (.tcpdf / .pdfjs) with TCPDF and FPDI / JSON テンプレートと変数の値から TCPDF + FPDI で PDF を生成するライブラリ",
+    "type": "library",
+    "license": "Apache-2.0",
+    "keywords": ["pdf", "template", "report", "tcpdf", "fpdi"],
+    "require": {
+        "php": ">=8.1",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "tecnickcom/tcpdf": "^6.7",
+        "setasign/fpdi": "^2.6"
+    },
+    "suggest": {
+        "ext-gd": "PNG images with transparency",
+        "ext-zlib": "Compressed PDF output"
+    },
+    "autoload": {
+        "psr-4": { "TcpdfTemplate\\": "src/" }
+    },
+    "bin": ["bin/tcpdf-template"],
+    "config": {
+        "platform": { "php": "8.3.37" },
+        "sort-packages": true
+    },
+    "archive": {
+        "exclude": ["/tests", "/vendor"]
+    }
+}

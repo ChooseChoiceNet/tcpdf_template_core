@@ -1,0 +1,408 @@
+{
+  "format": "pdfjs-template",
+  "version": 1,
+  "name": "請求書サンプル",
+  "page": {
+    "size": "A4",
+    "orientation": "portrait",
+    "width": 210,
+    "height": 297,
+    "margin": {
+      "top": 12,
+      "right": 15,
+      "bottom": 12,
+      "left": 15
+    },
+    "headerOn": "all",
+    "footerOn": "all"
+  },
+  "defaults": {
+    "font": {
+      "size": 10,
+      "family": "gothic",
+      "color": "#000000"
+    }
+  },
+  "sections": [
+    {
+      "id": "sec_mx5v0aq51phu2",
+      "kind": "header",
+      "height": 22,
+      "parts": [
+        {
+          "id": "part_mx5v0aq52jsp3",
+          "x": 30,
+          "y": 2,
+          "style": {
+            "align": "center",
+            "vAlign": "middle",
+            "font": {
+              "size": 20,
+              "bold": true
+            }
+          },
+          "type": "title",
+          "w": 120,
+          "h": 12,
+          "text": "御 請 求 書"
+        },
+        {
+          "id": "part_mx5v0aq53eh27",
+          "x": 120,
+          "y": 15,
+          "style": {
+            "align": "right",
+            "vAlign": "middle"
+          },
+          "type": "datetime",
+          "w": 60,
+          "h": 7,
+          "variable": "issueDate",
+          "format": "yyyy年M月d日",
+          "prefix": "発行日："
+        }
+      ]
+    },
+    {
+      "id": "sec_mx5v0aq54vd5e",
+      "kind": "content",
+      "height": 86,
+      "parts": [
+        {
+          "id": "part_mx5v0aq5axeub",
+          "x": 0,
+          "y": 0,
+          "style": {
+            "vAlign": "bottom",
+            "font": {
+              "size": 14,
+              "underline": true
+            }
+          },
+          "type": "recipient",
+          "w": 90,
+          "h": 16,
+          "company": "{{company}}",
+          "department": "",
+          "name": "{{name}}",
+          "honorific": "様"
+        },
+        {
+          "id": "part_mx5v0aq5bvoxi",
+          "x": 100,
+          "y": 0,
+          "style": {},
+          "type": "address",
+          "w": 80,
+          "h": 14,
+          "postal": "{{postalCode}}",
+          "address": "{{address}}",
+          "postalMark": true
+        },
+        {
+          "id": "part_mx5v0aq5c4147",
+          "x": 100,
+          "y": 14,
+          "style": {},
+          "type": "phone",
+          "w": 80,
+          "h": 9,
+          "tel": "{{tel}}",
+          "fax": "{{fax}}",
+          "telLabel": "TEL",
+          "faxLabel": "FAX",
+          "layout": "stack"
+        },
+        {
+          "id": "part_mx5v0aq5dq5um",
+          "x": 0,
+          "y": 24,
+          "style": {
+            "vAlign": "middle",
+            "font": {
+              "size": 13,
+              "bold": true
+            },
+            "border": {
+              "width": 0.75,
+              "style": "solid",
+              "color": "#000000"
+            }
+          },
+          "type": "label",
+          "w": 90,
+          "h": 8,
+          "text": "ご請求金額　¥{{total|#,##0}}-"
+        },
+        {
+          "id": "part_mx5v0aq55cdvm",
+          "type": "table",
+          "x": 0,
+          "y": 38,
+          "w": 180,
+          "h": 21,
+          "style": {},
+          "direction": "horizontal",
+          "dataVar": "items",
+          "columns": [
+            {
+              "id": "col_mx5v0aq56uw16",
+              "size": 90,
+              "field": "name"
+            },
+            {
+              "id": "col_mx5v0aq57rojb",
+              "size": 25,
+              "field": "qty",
+              "format": "#,##0",
+              "style": {
+                "align": "right"
+              }
+            },
+            {
+              "id": "col_mx5v0aq58fjdo",
+              "size": 30,
+              "field": "price",
+              "format": "#,##0",
+              "style": {
+                "align": "right"
+              }
+            },
+            {
+              "id": "col_mx5v0aq59zh3c",
+              "size": 35,
+              "field": "amount",
+              "format": "#,##0",
+              "style": {
+                "align": "right"
+              }
+            }
+          ],
+          "header": [
+            {
+              "size": 7,
+              "cells": [
+                {
+                  "text": "品名"
+                },
+                {
+                  "text": "数量"
+                },
+                {
+                  "text": "単価"
+                },
+                {
+                  "text": "金額"
+                }
+              ]
+            }
+          ],
+          "footer": [
+            {
+              "size": 7,
+              "cells": [
+                {
+                  "text": "合計",
+                  "style": {
+                    "align": "right"
+                  },
+                  "colSpan": 3
+                },
+                {
+                  "text": ""
+                },
+                {
+                  "text": ""
+                },
+                {
+                  "text": "{{sum:amount|#,##0}}",
+                  "style": {
+                    "align": "right"
+                  }
+                }
+              ]
+            }
+          ],
+          "rowSize": 7,
+          "minRows": 0,
+          "repeatHeader": true,
+          "outerBorder": {
+            "width": 1,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "innerBorder": {
+            "width": 0.5,
+            "style": "solid",
+            "color": "#000000"
+          },
+          "headerStyle": {
+            "bg": "#EEEEEE",
+            "align": "center",
+            "font": {
+              "bold": true
+            }
+          },
+          "bodyStyle": {},
+          "footerStyle": {
+            "font": {
+              "bold": true
+            }
+          }
+        },
+        {
+          "id": "part_mx5v0aq5efi15",
+          "x": 0,
+          "y": 68,
+          "style": {
+            "border": {
+              "width": 0.5,
+              "style": "dashed",
+              "color": "#888888"
+            }
+          },
+          "type": "label",
+          "w": 180,
+          "h": 14,
+          "text": "備考：{{note}}"
+        }
+      ]
+    },
+    {
+      "id": "sec_mx5v0aq5faf1m",
+      "kind": "footer",
+      "height": 10,
+      "parts": [
+        {
+          "id": "part_mx5v0aq5gben0",
+          "type": "line",
+          "style": {},
+          "start": {
+            "x": 0,
+            "y": 0.5
+          },
+          "end": {
+            "x": 180,
+            "y": 0.5
+          },
+          "line": {
+            "width": 0.5,
+            "style": "solid",
+            "color": "#999999"
+          },
+          "x": 0,
+          "y": 0.5,
+          "w": 180,
+          "h": 0
+        },
+        {
+          "id": "part_mx5v0aq5har8m",
+          "x": 60,
+          "y": 3,
+          "style": {
+            "align": "center",
+            "vAlign": "middle",
+            "font": {
+              "size": 9
+            }
+          },
+          "type": "label",
+          "w": 60,
+          "h": 6,
+          "text": "{{_page}} / {{_pages}}"
+        }
+      ]
+    }
+  ],
+  "variables": [
+    {
+      "name": "issueDate",
+      "type": "date"
+    },
+    {
+      "name": "company",
+      "type": "string"
+    },
+    {
+      "name": "name",
+      "type": "string"
+    },
+    {
+      "name": "postalCode",
+      "type": "string"
+    },
+    {
+      "name": "address",
+      "type": "string"
+    },
+    {
+      "name": "tel",
+      "type": "string"
+    },
+    {
+      "name": "fax",
+      "type": "string"
+    },
+    {
+      "name": "total",
+      "type": "string"
+    },
+    {
+      "name": "items",
+      "type": "array",
+      "fields": [
+        "name",
+        "qty",
+        "price",
+        "amount"
+      ]
+    },
+    {
+      "name": "note",
+      "type": "string"
+    }
+  ],
+  "dummy": {
+    "issueDate": "2026-11-28",
+    "company": "株式会社サンプル",
+    "name": "山田 太郎",
+    "postalCode": "100-0001",
+    "address": "東京都千代田区千代田1-1\nサンプルビル 3F",
+    "tel": "03-1234-5678",
+    "fax": "03-1234-5679",
+    "total": 123456,
+    "items": [
+      {
+        "name": "name 1",
+        "qty": 1,
+        "price": 1200,
+        "amount": 1200
+      },
+      {
+        "name": "name 2",
+        "qty": 2,
+        "price": 3500,
+        "amount": 7000
+      },
+      {
+        "name": "name 3",
+        "qty": 3,
+        "price": 800,
+        "amount": 2400
+      },
+      {
+        "name": "name 4",
+        "qty": 4,
+        "price": 15000,
+        "amount": 60000
+      },
+      {
+        "name": "name 5",
+        "qty": 1,
+        "price": 2400,
+        "amount": 2400
+      }
+    ],
+    "note": "お振込手数料はご負担ください。"
+  }
+}
