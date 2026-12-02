@@ -518,17 +518,25 @@ final class Renderer
                 $pdf->fillRect($r['x'], $r['y'], $r['w'], $r['h'], $s['bg'] ?? null);
                 $gr = $g['cell']['graphic'] ?? null;
                 $empty = $u['kind'] === 'body' && !isset($u['row']);
+                $tr = $r;
                 if ($gr) {
-                    $inset = self::mm((float) ($gr['inset'] ?? 0.5));
-                    $ir = ['x' => $r['x'] + $inset, 'y' => $r['y'] + $inset, 'w' => max(0, $r['w'] - $inset * 2), 'h' => max(0, $r['h'] - $inset * 2)];
+                    $lay = Design::cellGraphicLayout($gr, $r, self::mm(1));
+                    $ir = $lay['graphic'];
+                    $tr = $lay['text'];
+                    // A placed box aligns the image inside it by the box's own position; fill mode follows the cell's alignment
+                    $imgAlign = ($gr['place'] ?? 'fill') === 'box'
+                        ? ['align' => $gr['align'] ?? 'center', 'vAlign' => $gr['vAlign'] ?? 'middle']
+                        : array_merge(['align' => 'center', 'vAlign' => 'middle'], $s);
                     if (($gr['kind'] ?? '') === 'image') {
-                        $this->drawImageIn($pdf, $this->cellImage($u, $rows, $g['cell']), $ir, $gr['fit'] ?? 'contain', array_merge(['align' => 'center', 'vAlign' => 'middle'], $s));
+                        $this->drawImageIn($pdf, $this->cellImage($u, $rows, $g['cell']), $ir, $gr['fit'] ?? 'contain', $imgAlign);
                     } elseif (!empty($gr['shape']) && !$empty) {
                         $this->drawShapeIn($pdf, $gr['shape'], $ir, $gr['fill'] ?? null, $gr['stroke'] ?? null, isset($gr['radius']) ? (float) $gr['radius'] : null);
                     }
                 }
                 $text = $empty ? '' : Format::fillText($g['cell']['text'] ?? '', $fctx);
-                $this->drawTextBox($pdf, $text, $r, array_merge(['vAlign' => 'middle'], $s), [1, 0.4]);
+                if ($tr['w'] > 0 && $tr['h'] > 0) {
+                    $this->drawTextBox($pdf, $text, $tr, array_merge(['vAlign' => 'middle'], $s), [1, 0.4]);
+                }
                 $pdf->rectBorder($r['x'], $r['y'], $r['w'], $r['h'], $s['border'] ?? ($t['innerBorder'] ?? null));
             }
         });

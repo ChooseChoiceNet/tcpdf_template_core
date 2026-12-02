@@ -60,6 +60,17 @@ try {
 $legacy = Design::normalizeLine(['type' => 'line', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 4, 'direction' => 'vertical']);
 eq([$legacy['start'], $legacy['end']], [['x' => 5.0, 'y' => 0.0], ['x' => 5.0, 'y' => 4.0]], 'legacy line');
 
+// Cell graphics: fill mode keeps the old behaviour; box mode places the graphic and moves the text beside it
+$cell = ['x' => 0.0, 'y' => 0.0, 'w' => 40.0, 'h' => 10.0];
+$l = Design::cellGraphicLayout(['kind' => 'shape', 'inset' => 1], $cell, 1);
+eq([$l['graphic'], $l['text']], [['x' => 1.0, 'y' => 1.0, 'w' => 38.0, 'h' => 8.0], $cell], 'cell graphic fill');
+$l = Design::cellGraphicLayout(['kind' => 'shape', 'place' => 'box', 'w' => 6, 'h' => 6, 'align' => 'left', 'inset' => 1, 'textPos' => 'right', 'gap' => 1], $cell, 1);
+eq([$l['graphic'], $l['text']], [['x' => 1.0, 'y' => 2.0, 'w' => 6.0, 'h' => 6.0], ['x' => 8.0, 'y' => 0.0, 'w' => 32.0, 'h' => 10.0]], 'cell graphic left, text right');
+$l = Design::cellGraphicLayout(['kind' => 'shape', 'place' => 'box', 'w' => 6, 'h' => 20, 'align' => 'right', 'vAlign' => 'top', 'dx' => -2, 'inset' => 0, 'textPos' => 'left', 'gap' => 0], $cell, 1);
+eq([$l['graphic'], $l['text']], [['x' => 32.0, 'y' => 0.0, 'w' => 6.0, 'h' => 10.0], ['x' => 0.0, 'y' => 0.0, 'w' => 32.0, 'h' => 10.0]], 'cell graphic right + offset, text left, height clamped');
+$l = Design::cellGraphicLayout(['kind' => 'shape', 'place' => 'box', 'w' => 4, 'h' => 4, 'vAlign' => 'bottom', 'inset' => 0, 'textPos' => 'top', 'gap' => 1], $cell, 1);
+eq($l['text'], ['x' => 0.0, 'y' => 0.0, 'w' => 40.0, 'h' => 5.0], 'cell graphic bottom, text top');
+
 /* ---------- Template ---------- */
 $t = Template::load(__DIR__ . '/fixtures/invoice.tcpdf');
 $t->setValue('company', '株式会社テスト')->setValues(['items' => [['name' => 'A', 'qty' => 1, 'price' => 2, 'amount' => 2]], 'issueDate' => new DateTimeImmutable('2026-12-02 09:00')]);

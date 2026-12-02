@@ -274,6 +274,56 @@ final class Design
     }
 
     /**
+     * Where a cell's graphic and text go (same as cellGraphicLayout in pdfjs-template).
+     * `$r` is the cell ['x','y','w','h'], `$k` the units per mm. In fill mode the text covers the whole cell.
+     *
+     * @return array{graphic: array{x:float,y:float,w:float,h:float}, text: array{x:float,y:float,w:float,h:float}}
+     */
+    public static function cellGraphicLayout(array $g, array $r, float $k): array
+    {
+        $n = static fn ($v, float $d): float => is_numeric($v) ? (float) $v : $d;
+        $inset = max(0.0, $n($g['inset'] ?? null, 0.5)) * $k;
+        $inner = ['x' => $r['x'] + $inset, 'y' => $r['y'] + $inset, 'w' => max(0.0, $r['w'] - $inset * 2), 'h' => max(0.0, $r['h'] - $inset * 2)];
+        if (($g['place'] ?? 'fill') !== 'box') {
+            return ['graphic' => $inner, 'text' => $r];
+        }
+        $w = min($inner['w'], max(0.0, $n($g['w'] ?? null, 10)) * $k);
+        $h = min($inner['h'], max(0.0, $n($g['h'] ?? null, 10)) * $k);
+        $x = match ($g['align'] ?? 'center') {
+            'left' => $inner['x'],
+            'right' => $inner['x'] + $inner['w'] - $w,
+            default => $inner['x'] + ($inner['w'] - $w) / 2,
+        } + $n($g['dx'] ?? null, 0) * $k;
+        $y = match ($g['vAlign'] ?? 'middle') {
+            'top' => $inner['y'],
+            'bottom' => $inner['y'] + $inner['h'] - $h,
+            default => $inner['y'] + ($inner['h'] - $h) / 2,
+        } + $n($g['dy'] ?? null, 0) * $k;
+        $graphic = ['x' => $x, 'y' => $y, 'w' => $w, 'h' => $h];
+        $gap = $n($g['gap'] ?? null, 1) * $k;
+        $right = $r['x'] + $r['w'];
+        $bottom = $r['y'] + $r['h'];
+        $text = $r;
+        switch ($g['textPos'] ?? 'over') {
+            case 'left':
+                $text = ['x' => $r['x'], 'y' => $r['y'], 'w' => max(0.0, min($right, $x - $gap) - $r['x']), 'h' => $r['h']];
+                break;
+            case 'right':
+                $tx = max($r['x'], $x + $w + $gap);
+                $text = ['x' => $tx, 'y' => $r['y'], 'w' => max(0.0, $right - $tx), 'h' => $r['h']];
+                break;
+            case 'top':
+                $text = ['x' => $r['x'], 'y' => $r['y'], 'w' => $r['w'], 'h' => max(0.0, min($bottom, $y - $gap) - $r['y'])];
+                break;
+            case 'bottom':
+                $ty = max($r['y'], $y + $h + $gap);
+                $text = ['x' => $r['x'], 'y' => $ty, 'w' => $r['w'], 'h' => max(0.0, $bottom - $ty)];
+                break;
+        }
+        return ['graphic' => $graphic, 'text' => $text];
+    }
+
+    /**
      * List the cells to draw, taking spans into account (covered cells are omitted).
      *
      * @return list<array{line:int,field:int,lineSpan:int,fieldSpan:int,cell:array}>
