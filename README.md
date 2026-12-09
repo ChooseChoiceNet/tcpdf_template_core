@@ -33,7 +33,7 @@ JSON 形式のテンプレート（`.tcpdf` / `.pdfjs`）と変数の値から�
 
 ## インストール
 
-Packagist には公開していないため、GitHub をリポジトリとして指定します（`v0.1.1` はタグ）。
+Packagist には公開していないため、GitHub をリポジトリとして指定します（`v0.1.2` はタグ）。
 
 ```bash
 composer config repositories.tcpdf-template vcs https://github.com/ChooseChoiceNet/tcpdf_template_core
