@@ -24,6 +24,9 @@ use DateTimeImmutable;
  * - background:   ['file' => path] or ['data' => bytes], optionally with 'page' and 'apply'; overrides page.background
  * - basePath:     folder used to resolve page.background.fileName when the template has no embedded PDF
  *                 (only set this for trusted templates; Template::load() sets it to the template's folder)
+ * - limits:       what one PDF may use; null = no limit. Over a limit an InvalidArgumentException is thrown
+ *                 ['minRows' => 1000, 'rows' => null, 'pngPixels' => 50000000]
+ *                 (rows = rows of all tables together, pngPixels = pixels of all PNG images together)
  */
 final class Renderer
 {
@@ -39,6 +42,10 @@ final class Renderer
     private array $ops = [];
     /** @var array<string,?array{bytes:string,type:string,w:int,h:int}> */
     private array $images = [];
+    /** @var array{minRows:?int,rows:?int,pngPixels:?int} */
+    private array $limits = ['minRows' => 1000, 'rows' => null, 'pngPixels' => 50_000_000];
+    private int $rowsUsed = 0;
+    private int $pngPixelsUsed = 0;
     private float $bodyBottom;
     /** @var \Closure(int):float */
     private \Closure $bodyTop;
@@ -72,6 +79,7 @@ final class Renderer
         unset($s);
         $this->design = $design;
         $this->data = $data;
+        $this->limits = array_merge($this->limits, $options['limits'] ?? []);
         $now = $options['now'] ?? null;
         $this->now = $now instanceof \DateTimeInterface ? DateTimeImmutable::createFromInterface($now) : new DateTimeImmutable();
 
@@ -137,6 +145,14 @@ final class Renderer
         }
         $this->pdf->lastPage();
         return $this->pdf;
+    }
+
+    private function checkLimit(string $key, int $value): void
+    {
+        $max = $this->limits[$key];
+        if ($max !== null && $value > $max) {
+            throw new \InvalidArgumentException("$key is over the limit ($value > $max)");
+        }
     }
 
     private function newPage(): int
@@ -331,6 +347,10 @@ final class Renderer
             $bytes = base64_decode($m[2], true);
             $info = $bytes !== false ? @getimagesizefromstring($bytes) : false;
             if ($info) {
+                // Checked before decoding: a small file can expand to a huge image
+                if ($info[2] === IMAGETYPE_PNG) {
+                    $this->checkLimit('pngPixels', $this->pngPixelsUsed += $info[0] * $info[1]);
+                }
                 $img = ['bytes' => $bytes, 'type' => strtolower($m[1]) === 'png' ? 'PNG' : 'JPG', 'w' => $info[0], 'h' => $info[1]];
             }
         }
@@ -569,7 +589,10 @@ final class Renderer
     private function placeTable(float $z, int $pageIndex, array $t, float $X, float $Y, bool $paginate): array
     {
         $rows = $this->tableRows($t);
-        $count = max(count($rows), (int) ($t['minRows'] ?? 0));
+        $minRows = (int) ($t['minRows'] ?? 0);
+        $this->checkLimit('minRows', $minRows);
+        $count = max(count($rows), $minRows);
+        $this->checkLimit('rows', $this->rowsUsed += $count);
         $body = [];
         $line = self::bodyLine($t);
         for ($i = 0; $i < $count; $i++) {

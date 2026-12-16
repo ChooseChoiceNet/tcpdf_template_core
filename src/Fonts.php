@@ -142,21 +142,16 @@ final class Fonts
         return $name;
     }
 
-    /** A font that is referenced by its family name only (KozGo's metrics) */
+    /** Font name that named-font.php gives to TCPDF */
+    public static string $namedFont = '';
+
+    /** A font that is referenced by its family name only (KozGo's metrics). Nothing is written to the disk */
     private function named(string $family): string
     {
         $ps = preg_replace('/[\s()<>\[\]{}\/%]+/', '', $family) ?: 'Font';
         $id = 'tpln' . substr(md5($ps), 0, 10);
-        $dir = $this->cacheDir . DIRECTORY_SEPARATOR . 'named' . DIRECTORY_SEPARATOR;
-        $file = $dir . $id . '.php';
-        if (!is_file($file)) {
-            if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-                throw new \RuntimeException("フォントのキャッシュフォルダーを作れません: $dir");
-            }
-            $base = rtrim(K_PATH_FONTS, '/\\') . DIRECTORY_SEPARATOR . 'kozgopromedium.php';
-            file_put_contents($file, "<?php\nrequire " . var_export($base, true) . ";\n\$name = " . var_export($ps, true) . ";\n");
-        }
-        $this->pdf->AddFont($id, '', $file);
+        self::$namedFont = $ps;
+        $this->pdf->AddFont($id, '', __DIR__ . DIRECTORY_SEPARATOR . 'named-font.php');
         return $id;
     }
 }

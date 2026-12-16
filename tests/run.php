@@ -109,5 +109,22 @@ $many = array_map(static fn (int $i): array => ['name' => "品目$i", 'qty' => $
 $pdf = $t->toPdf(['data' => ['items' => $many]]);
 eq(preg_match_all('/\/Type\s*\/Page\b/', $pdf) >= 3, true, 'table breaks into pages');
 
+// Limits for templates from unknown people
+$over = static function (array $table, array $limits): string {
+    $design = Design::parse(['format' => 'pdfjs-template', 'version' => 1, 'sections' => [['id' => 's', 'kind' => 'content', 'height' => 50, 'parts' => [
+        ['id' => 't', 'type' => 'table', 'x' => 0, 'y' => 0, 'w' => 30, 'h' => 16, 'columns' => [['size' => 30]], 'rowSize' => 8] + $table,
+    ]]]]);
+    try {
+        \TcpdfTemplate\Renderer::render($design, ['r' => array_fill(0, 20, ['a' => 1])], ['limits' => $limits]);
+        return 'ok';
+    } catch (\InvalidArgumentException $e) {
+        return strtok($e->getMessage(), ' ');
+    }
+};
+eq($over(['minRows' => 1000], []), 'ok', 'minRows within the limit');
+eq($over(['minRows' => 50_000_000], []), 'minRows', 'minRows over the limit');
+eq($over(['dataVar' => 'r'], []), 'ok', 'rows have no limit by default');
+eq($over(['dataVar' => 'r'], ['rows' => 10]), 'rows', 'rows over the limit');
+
 echo ($failed ? "FAILED $failed / $count" : "OK $count") . PHP_EOL;
 exit($failed ? 1 : 0);

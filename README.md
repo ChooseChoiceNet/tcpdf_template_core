@@ -27,7 +27,7 @@ JSON 形式のテンプレート（`.tcpdf` / `.pdfjs`）と変数の値から�
 
 - PHP 8.1 以降（8.3 系で動作確認。composer の `platform` は 8.3.37 に固定しています）。Apache のモジュール版（mod_php）・FPM・CLI のどれでも動きます
 - 拡張: `mbstring`（必須）、`zlib`（圧縮）、`gd` または `imagick`（透過 PNG を使う場合）
-- 依存: `tecnickcom/tcpdf` ^6.7（LGPL-3.0）、`setasign/fpdi` ^2.6（MIT）
+- 依存: `tecnickcom/tcpdf` ^6.7（LGPL-3.0）、`setasign/fpdi` ^2.6.11（MIT）
 
 > TCPDF 7 系は tc-lib-pdf へのつなぎとして「非推奨」とされ API も別物のため、FPDI が対応している 6 系を使います。
 
@@ -93,6 +93,7 @@ $t->save(__DIR__ . '/out/invoice-with-values.tcpdf'); // 値を入れたテン�
 | `data` / `useDummy` | `toPdf()` などで、値の上書き / 未設定の変数をダミーデータで埋める |
 | `background` | 背景 PDF を差し替える: `['file' => パス]` または `['data' => バイト列]`（`page`・`apply` も指定可） |
 | `basePath` | 背景 PDF をファイル名だけで指定したテンプレートの読み込み元（`Template::load()` はテンプレートのフォルダーを自動で設定。ファイル名以外のパスは無視） |
+| `limits` | 1 つの PDF で使える量の上限。超えると `InvalidArgumentException`。既定は `['minRows' => 1000, 'rows' => null, 'pngPixels' => 50000000]`（`null` は上限なし）。`rows` は全部の表の行数の合計、`pngPixels` は全部の PNG 画像の画素数の合計。知らない人のテンプレートを受け付けるときは、小さくする |
 
 ### フォント
 

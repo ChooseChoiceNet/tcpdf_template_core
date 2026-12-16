@@ -9,7 +9,7 @@
         "ext-json": "*",
         "ext-mbstring": "*",
         "tecnickcom/tcpdf": "^6.7",
-        "setasign/fpdi": "^2.6"
+        "setasign/fpdi": "^2.6.11"
     },
     "suggest": {
         "ext-gd": "PNG images with transparency",

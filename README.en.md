@@ -15,7 +15,7 @@ Templates are made with the [web designer](https://github.com/ChooseChoiceNet/tc
 
 ## Requirements
 
-PHP 8.1+ (tested with 8.3; composer's platform is pinned to 8.3.37), `mbstring`, optionally `zlib` and `gd` / `imagick`. Dependencies: `tecnickcom/tcpdf` ^6.7 (LGPL-3.0) and `setasign/fpdi` ^2.6 (MIT).
+PHP 8.1+ (tested with 8.3; composer's platform is pinned to 8.3.37), `mbstring`, optionally `zlib` and `gd` / `imagick`. Dependencies: `tecnickcom/tcpdf` ^6.7 (LGPL-3.0) and `setasign/fpdi` ^2.6.11 (MIT).
 
 ## Install
 
@@ -35,7 +35,7 @@ $options = ['fonts' => ['gothic' => __DIR__ . '/fonts/BIZUDPGothic-Regular.ttf']
 $t->output('invoice.pdf', 'I', $options);   // or toPdf() / toTcpdf() / save()
 ```
 
-Options: `fonts`, `fontCacheDir`, `embedFonts`, `subsetFonts`, `pdfVersion`, `title`, `now`, `data`, `useDummy`, `background` (`['file' => path]` or `['data' => bytes]`), `basePath`. See the Japanese README for details.
+Options: `fonts`, `fontCacheDir`, `embedFonts`, `subsetFonts`, `pdfVersion`, `title`, `now`, `data`, `useDummy`, `background` (`['file' => path]` or `['data' => bytes]`), `basePath`, `limits` (what one PDF may use; default `['minRows' => 1000, 'rows' => null, 'pngPixels' => 50000000]`, `null` = no limit). See the Japanese README for details.
 
 CLI: `vendor/bin/tcpdf-template render <template> [-o out.pdf] [--data data.json] [--fonts fonts.json] [--source value|dummy|both]`, `variables`, `info`, `serve`.
 
